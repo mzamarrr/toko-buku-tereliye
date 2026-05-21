@@ -52,7 +52,6 @@
         .page-link.active { background: #2c3e50; color: white; border-color: #2c3e50; pointer-events: none; }
         .page-link.disabled { color: #ccc; background: #fafafa; pointer-events: none; }
 
-        /* Modal CSS */
         .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
         .modal-content { background-color: #fff; margin: 5% auto; padding: 30px; border-radius: 15px; width: 90%; max-width: 800px; position: relative; animation: slideDown 0.3s ease-out; box-shadow: 0 15px 30px rgba(0,0,0,0.3); }
         @keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
@@ -96,15 +95,13 @@
         </div>
     </header>
 
-    <div id="aggregation-info" style="text-align: center; margin-bottom: 20px; color: #7f8c8d; font-size: 15px;">
-        </div>
+    <div id="aggregation-info" style="text-align: center; margin-bottom: 20px; color: #7f8c8d; font-size: 15px;"></div>
 
     <main class="product-grid" id="productGrid">
         <div id="loading">Memuat data dari Cloud Database (Google Sheets)... ⏳</div>
     </main>
 
-    <div class="pagination" id="pagination">
-        </div>
+    <div class="pagination" id="pagination"></div>
 </div>
 
 <div id="bookModal" class="modal">
@@ -127,10 +124,9 @@
     // ==========================================
     // 1. SETUP CLOUD DATABASE (API)
     // ==========================================
-    // GANTI TEKS DI BAWAH INI DENGAN URL APPS SCRIPT KAMU:
+    // GANTI TULISAN DI BAWAH DENGAN URL API WEB APP KAMU YANG BARU (GMAIL PRIBADI)
     const API_URL = 'https://script.google.com/macros/s/AKfycbyQOpGoGcs4WO61woQH2sAh-lj-sGENQHAPPPb2K5F74d38ok6tegFFOePQnGUAxg12zA/exec'; 
     
-    // Variabel Global Data Engineering
     let rawData = [];
     let filteredData = [];
     let currentPage = 1;
@@ -144,7 +140,6 @@
             const response = await fetch(API_URL);
             const data = await response.json();
             
-            // DATA TRANSFORMATION & SORTING (LIFO - Terbaru di atas)
             rawData = data.reverse(); 
             filteredData = [...rawData];
             
@@ -154,7 +149,7 @@
                 <div class="no-data">
                     <h2 style="font-size: 2.5em;">❌</h2>
                     <h3>Gagal Memuat Data</h3>
-                    <p>Terjadi kesalahan saat mengambil data dari Google Sheets. Pastikan URL API sudah benar dan koneksi internet stabil.</p>
+                    <p>Terjadi kesalahan saat mengambil data dari Google Sheets. Pastikan URL API sudah benar.</p>
                 </div>`;
             console.error("Error fetching data:", error);
         }
@@ -180,14 +175,17 @@
                 matchText = nameMatch || catMatch;
             }
             
-            // Konversi harga dari string (Google Sheets) ke integer
-            let itemPrice = parseInt(item.price || item['price\n'] || 0);
+            // KODE SUPER KEBAL UNTUK FILTER
+            let priceKey = Object.keys(item).find(k => k.toLowerCase().includes('price') || k.toLowerCase().includes('harga'));
+            let itemPrice = priceKey ? parseInt(String(item[priceKey]).replace(/[^0-9]/g, '')) : 0;
+            if (isNaN(itemPrice)) itemPrice = 0;
+
             let matchPrice = itemPrice >= minPrice && itemPrice <= maxPrice;
 
             return matchText && matchPrice;
         });
 
-        currentPage = 1; // Reset ke halaman pertama setiap kali filter
+        currentPage = 1; 
         renderPage();
     }
 
@@ -205,7 +203,6 @@
         const totalResults = filteredData.length;
         const totalPages = Math.ceil(totalResults / itemsPerPage);
         
-        // Update Aggregation Info
         if (totalResults > 0) {
             aggInfo.innerHTML = `📊 Ditemukan <span style="color: #2c3e50; font-weight: bold;">${totalResults}</span> buku (Halaman ${currentPage} dari ${totalPages})`;
         } else {
@@ -219,22 +216,21 @@
             return;
         }
 
-        // Pagination Slicing
         const startIndex = (currentPage - 1) * itemsPerPage;
         const endIndex = startIndex + itemsPerPage;
         const paginatedData = filteredData.slice(startIndex, endIndex);
 
-        // Render HTML Produk
         paginatedData.forEach((item, index) => {
-            // Logika Pita "NEW" (Urutan 1-3 di Halaman 1)
             let isNew = (currentPage === 1 && index < 3) ? '<div class="ribbon">NEW</div>' : '';
             
-            // Format Harga
-            let itemPrice = parseInt(item.price || item['price\n'] || 0);
+            // KODE SUPER KEBAL UNTUK TAMPILAN KARTU
+            let priceKey = Object.keys(item).find(k => k.toLowerCase().includes('price') || k.toLowerCase().includes('harga'));
+            let itemPrice = priceKey ? parseInt(String(item[priceKey]).replace(/[^0-9]/g, '')) : 0;
+            if (isNaN(itemPrice)) itemPrice = 0;
+
             let oldPrice = (itemPrice + 30000).toLocaleString('id-ID');
             let currentPrice = itemPrice.toLocaleString('id-ID');
             
-            // Logika Stok FOMO
             let stockBadge = '';
             if (item.stock <= 5) {
                 stockBadge = `<div class="stock-badge stock-low">🔥 Sisa ${item.stock}!</div>`;
@@ -242,9 +238,7 @@
                 stockBadge = `<div class="stock-badge stock-ok">✔️ Stok: ${item.stock}</div>`;
             }
 
-            // Fallback Sinopsis
-            let synopsisText = item.synopsis || "Sinopsis resmi belum tersedia untuk buku ini. Namun, karya Tere Liye selalu menjanjikan petualangan dan pesan moral yang mendalam.";
-            // Escape quotes for HTML attribute safely
+            let synopsisText = item.synopsis || "Sinopsis resmi belum tersedia untuk buku ini.";
             let safeSynopsis = synopsisText.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             let safeName = item.name ? item.name.replace(/"/g, '&quot;') : "Buku Tere Liye";
 
@@ -272,7 +266,6 @@
             grid.innerHTML += cardHTML;
         });
 
-        // Render Tombol Pagination
         if (totalPages > 1) {
             let prevClass = currentPage === 1 ? 'disabled' : '';
             pagination.innerHTML += `<button class="page-link ${prevClass}" onclick="changePage(${currentPage - 1})">&laquo; Prev</button>`;
@@ -315,6 +308,7 @@
         document.body.style.overflow = "hidden";
     }
 
+    // Pastikan modal tertutup sempurna
     function closeModal() {
         document.getElementById('bookModal').style.display = "none";
         document.body.style.overflow = "auto";
@@ -325,7 +319,6 @@
         if (event.target == modal) closeModal();
     }
 
-    // Inisiasi awal saat web dibuka
     window.onload = fetchData;
 </script>
 
