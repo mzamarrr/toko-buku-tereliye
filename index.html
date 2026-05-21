@@ -181,7 +181,7 @@
             }
             
             // Konversi harga dari string (Google Sheets) ke integer
-            let itemPrice = parseInt(item.price);
+            let itemPrice = parseInt(item.price || item['price\n'] || 0);
             let matchPrice = itemPrice >= minPrice && itemPrice <= maxPrice;
 
             return matchText && matchPrice;
@@ -230,7 +230,7 @@
             let isNew = (currentPage === 1 && index < 3) ? '<div class="ribbon">NEW</div>' : '';
             
             // Format Harga
-            let itemPrice = parseInt(item.price);
+            let itemPrice = parseInt(item.price || item['price\n'] || 0);
             let oldPrice = (itemPrice + 30000).toLocaleString('id-ID');
             let currentPrice = itemPrice.toLocaleString('id-ID');
             
